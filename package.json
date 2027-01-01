@@ -1,7 +1,7 @@
 {
   "name": "animal-food-pos",
   "author": "Saththar Feed",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Offline desktop POS + inventory app for an animal food shop",
   "main": "electron/main.js",
