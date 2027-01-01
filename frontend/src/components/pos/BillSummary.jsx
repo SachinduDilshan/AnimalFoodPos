@@ -11,6 +11,8 @@ const PAYMENT_METHODS = ['CASH', 'CARD', 'CREDIT', 'CHEQUE', 'OTHER']
 
 export function BillSummary({
   lines,
+  billDate,
+  onBillDateChange,
   billDiscountType,
   billDiscountValue,
   onBillDiscountChange,
@@ -64,6 +66,16 @@ export function BillSummary({
         <CardTitle>Bill Summary</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2 border-b pb-4">
+          <Label htmlFor="bill-date">Bill Date</Label>
+          <Input
+            id="bill-date"
+            type="date"
+            value={billDate}
+            onChange={(e) => onBillDateChange(e.target.value)}
+          />
+        </div>
+
         <div className="flex flex-col gap-2 border-b pb-4">
           <Label>Supplier Details</Label>
           <Input

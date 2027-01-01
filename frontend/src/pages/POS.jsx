@@ -4,6 +4,7 @@ import client from '@/api/client'
 import { useItems } from '@/hooks/useItems'
 import { useCart } from '@/hooks/useCart'
 import { getErrorMessage } from '@/lib/apiError'
+import { todayLocalISO } from '@/lib/date'
 import { SHOP_NAME, SHOP_ADDRESS, SHOP_PHONE, SHOP_VAT_NUMBER, SHOP_TIN } from '@/config/shopInfo'
 import { ItemPickerList } from '@/components/pos/ItemPickerList'
 import { AddToCartDialog } from '@/components/pos/AddToCartDialog'
@@ -12,6 +13,7 @@ import { BillSummary } from '@/components/pos/BillSummary'
 import { ReceiptPreviewDialog } from '@/components/pos/ReceiptPreviewDialog'
 
 function buildPayload({
+  billDate,
   lines,
   billDiscountType,
   billDiscountValue,
@@ -46,6 +48,8 @@ function buildPayload({
       billDiscountType,
       billDiscountValue: Number(billDiscountValue),
     }),
+    // omitted unless the cashier picked a date; the server then uses the current time
+    ...(billDate && { billDate }),
     vatPercent: Number(vatPercent),
     paymentMethod,
     ...(paymentMethod === 'CASH' && { amountPaid: Number(amountPaid) }),
@@ -71,6 +75,9 @@ export default function POS() {
   const { items, loading: itemsLoading } = useItems()
   const cart = useCart()
 
+  // null = not edited, so it follows today's date even if the screen stays open
+  // past midnight.
+  const [billDate, setBillDate] = useState(null)
   const [billDiscountType, setBillDiscountType] = useState('NONE')
   const [billDiscountValue, setBillDiscountValue] = useState(0)
   const [vatPercent, setVatPercent] = useState(0)
@@ -137,6 +144,7 @@ export default function POS() {
 
   function resetForNextSale() {
     cart.clear()
+    setBillDate(null)
     setBillDiscountType('NONE')
     setBillDiscountValue(0)
     setVatPercent(0)
@@ -171,6 +179,7 @@ export default function POS() {
     try {
       const payload = buildPayload({
         lines: cart.lines,
+        billDate,
         billDiscountType,
         billDiscountValue,
         vatPercent,
@@ -232,6 +241,8 @@ export default function POS() {
 
         <BillSummary
           lines={cart.lines}
+          billDate={billDate ?? todayLocalISO()}
+          onBillDateChange={setBillDate}
           billDiscountType={billDiscountType}
           billDiscountValue={billDiscountValue}
           onBillDiscountChange={({ type, value }) => {
