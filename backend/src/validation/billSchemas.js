@@ -3,6 +3,12 @@ const { z } = require('zod');
 const DISCOUNT_TYPES = ['PERCENT', 'FLAT'];
 const PAYMENT_METHODS = ['CASH', 'CARD', 'CREDIT', 'CHEQUE', 'OTHER'];
 
+function isCalendarDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 const billLineSchema = z
   .object({
     itemId: z.number().int().positive(),
@@ -32,6 +38,7 @@ const billLineSchema = z
 const createBillSchema = z
   .object({
     items: z.array(billLineSchema).min(1, 'At least one item is required'),
+    billDate: z.string().refine(isCalendarDate, 'billDate must be a valid YYYY-MM-DD date').optional(),
     billDiscountType: z.enum(DISCOUNT_TYPES).optional(),
     billDiscountValue: z.number().nonnegative().optional(),
     vatPercent: z.number().nonnegative().max(100).default(0),

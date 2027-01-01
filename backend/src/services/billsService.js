@@ -11,6 +11,22 @@ function formatInvoiceNo(seq, date) {
   return `${invoicePeriodKey(date)}_SF1_${String(seq).padStart(4, '0')}`;
 }
 
+// The chosen local calendar date combined with the current local time, so bills
+// entered for the same date still sort in the order they were made.
+function resolveBillDate(billDate) {
+  const date = new Date();
+  if (billDate) {
+    const [year, month, day] = billDate.split('-').map(Number);
+    date.setFullYear(year, month - 1, day);
+  }
+  return date;
+}
+
+// Same format as SQLite's datetime('now'): UTC "YYYY-MM-DD HH:MM:SS".
+function toSqliteUTC(date) {
+  return date.toISOString().slice(0, 19).replace('T', ' ');
+}
+
 function createBillsService(db) {
   const nextCounterStmt = db.prepare(`
     INSERT INTO counters (name, value) VALUES (@name, 1)
@@ -25,14 +41,14 @@ function createBillsService(db) {
     payment_method, amount_paid, change_given, status, customer_id,
     supplier_name, supplier_address, supplier_phone, supplier_tin, supplier_vat_number,
     customer_name, customer_address, customer_phone, customer_tin, customer_vat_number,
-    delivery_date, place_of_supply, additional_info
+    delivery_date, place_of_supply, additional_info, created_at
   ) VALUES (
     @invoiceNo, @subtotal, @billDiscountType, @billDiscountValue, @billDiscountAmount,
     @taxableAmount, @vatPercent, @vatAmount, @grandTotal,
     @paymentMethod, @amountPaid, @changeGiven, 'COMPLETED', @customerId,
     @supplierName, @supplierAddress, @supplierPhone, @supplierTin, @supplierVatNumber,
     @customerName, @customerAddress, @customerPhone, @customerTin, @customerVatNumber,
-    @deliveryDate, @placeOfSupply, @additionalInfo
+    @deliveryDate, @placeOfSupply, @additionalInfo, @createdAt
   )
 `);
   const insertBillItemStmt = db.prepare(`
@@ -94,9 +110,9 @@ function createBillsService(db) {
 
   function createBill(input) {
     const txn = db.transaction(() => {
-      const now = new Date();
-      const { value: seq } = nextCounterStmt.get({ name: `invoice_${invoicePeriodKey(now)}` });
-      const invoiceNo = formatInvoiceNo(seq, now);
+      const billDate = resolveBillDate(input.billDate);
+      const { value: seq } = nextCounterStmt.get({ name: `invoice_${invoicePeriodKey(billDate)}` });
+      const invoiceNo = formatInvoiceNo(seq, billDate);
 
       const lineComputations = input.items.map((line) => {
         const item = getItemStmt.get(line.itemId);
@@ -167,6 +183,7 @@ function createBillsService(db) {
         deliveryDate: input.deliveryDate ?? '',
         placeOfSupply: input.placeOfSupply ?? '',
         additionalInfo: input.additionalInfo ?? '',
+        createdAt: toSqliteUTC(billDate),
       });
       const billId = billInfo.lastInsertRowid;
 
